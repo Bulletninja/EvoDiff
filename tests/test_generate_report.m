@@ -3,7 +3,7 @@ function test_generate_report()
 
     fprintf('  Testing generate_report...\n');
 
-    addpath(genpath('src'));
+    addpath(genpath(fullfile(pwd(), 'src')));
 
     % Build minimal results struct matching run_experiment output format
     P = [54 83 15 71 77; 79 3 11 99 56; 16 89 49 15 89];

@@ -717,6 +717,17 @@ for j=1:1  % THIS LOOPS ONLY ONCE!
 
 **Current implementation is 5+ years behind state-of-the-art**
 
+> **Update 2026-11-29: JADE is implemented and experimental.** `jade: true` in a variant runs
+> DE/current-to-pbest/1/bin on permutations (`src/core/jade_permutation_crossover.m`): a pbest
+> segment of length ~F·N in current's order, ceil(F·k) swaps toward a random x_r from population
+> plus archive, then a CR crossover with current. pbest, x_r and the archive come from the
+> start-of-generation population; only strict improvements adapt μ_CR/μ_F and fill the archive,
+> and |A| ≤ NP. In the pre-registered benchmark (`scripts/benchmark_jade.m`: Taillard 20x5 and
+> 20x10, seeds 4-6, NP 30, 30 generations, 60 pairs) it lost to the OX1 baseline: better 8,
+> worse 35, tie 17; ARPD 3.674% vs 3.201%. A diagnosis on seeds 1-3 found the pull toward pbest
+> alone losing at every segment length (2, 5, 10) and p (0.1, 0.5). No default variant or
+> shipped config enables it, and `load_config` warns when one does.
+
 ---
 
 ### DE for Permutation Problems Literature

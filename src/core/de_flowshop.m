@@ -175,10 +175,14 @@ while generation <= max_generations
     % CR-006: store actual parent fitness for standard DE selection
     parent_fitness = fitness(a1(1:mid));
 
-    % ALG-003: JADE per-generation success tracking
+    % ALG-003: JADE per-generation success tracking. pbest, x_r and the
+    % archive read the start-of-generation population (sorted, synchronous
+    % as in the paper), not the one being updated in place below.
     if use_jade
         S_CR = [];
         S_F = [];
+        pop_snap = population;
+        p_count = max(1, round(jade_p * NP));
     end
 
     % Generate offspring and select
@@ -194,32 +198,23 @@ while generation <= max_generations
             end
             F_i = min(F_i, 2);
 
-            % DE/current-to-pbest/1 for permutations:
-            % Pick pbest from top p fraction
-            p_count = max(1, round(jade_p * NP));
-            pbest_idx = randi(p_count);  % population is sorted, so 1:p_count are best
-
-            % Build donor from 3 sources: current, pbest, archive+pop random
+            % DE/current-to-pbest/1/bin for permutations (see operator)
             current = mp1(:,i);
-            pbest = population(:, pbest_idx);
+            pbest = pop_snap(:, randi(p_count));  % snapshot is sorted: 1:p_count are best
 
-            % Random from population ∪ archive (different from current)
+            % Random from snapshot ∪ archive, different from current
             pool_size = NP + size(archive, 2);
             r_idx = randi(pool_size);
             while r_idx == a1(i)
                 r_idx = randi(pool_size);
             end
             if r_idx <= NP
-                x_r = population(:, r_idx);
+                x_r = pop_snap(:, r_idx);
             else
                 x_r = archive(:, r_idx - NP);
             end
 
-            % Permutation-adapted current-to-pbest:
-            % Use OX1 between current and pbest (weighted by F_i via segment size)
-            % Then apply CR_i-controlled inheritance from donor x_r
-            seg_len = max(1, round(F_i * N));
-            ui(:,i) = jade_permutation_crossover(current, pbest, x_r, CR_i, seg_len, M, N);
+            ui(:,i) = jade_permutation_crossover(current, pbest, x_r, CR_i, F_i, M, N);
         else
             if strcmp(crossover_op, 'ox1')
                 ui(:,i) = order_crossover(mp1(:,i), mp2(:,i), M, N);
@@ -232,12 +227,13 @@ while generation <= max_generations
         fitness_tmp = f(reshape(ui(:,i), M, N));
         num_evals = num_evals + 1;
         if fitness_tmp <= parent_fitness(i)
-            % ALG-003: archive replaced individual and record successful params
-            if use_jade
+            % ALG-003: only a strict improvement is a JADE success: it records
+            % CR_i/F_i and sends the replaced parent to the archive
+            if use_jade && fitness_tmp < parent_fitness(i)
                 if size(archive, 2) < archive_max
-                    archive = [archive, population(:, a1(i))];
+                    archive = [archive, mp1(:, i)];
                 else
-                    archive(:, randi(archive_max)) = population(:, a1(i));
+                    archive(:, randi(archive_max)) = mp1(:, i);
                 end
                 S_CR = [S_CR, CR_i];
                 S_F = [S_F, F_i];
@@ -290,6 +286,13 @@ while generation <= max_generations
             fitness = fitness(1:NP_new);
             NP = NP_new;
             rot = (0:1:NP-1);
+            % JADE keeps |A| <= NP
+            if use_jade
+                archive_max = NP;
+                if size(archive, 2) > archive_max
+                    archive = archive(:, randperm(size(archive, 2), archive_max));
+                end
+            end
             if selective
                 mid = ceil(selection_ratio * NP);
             else

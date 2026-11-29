@@ -1,87 +1,69 @@
-function offspring = jade_permutation_crossover(current, pbest, x_r, CR, seg_len, M, N)
-% JADE_PERMUTATION_CROSSOVER Adaptive crossover for permutation DE
+function offspring = jade_permutation_crossover(current, pbest, x_r, CR, F, M, N)
+% JADE_PERMUTATION_CROSSOVER DE/current-to-pbest/1/bin (JADE) on permutations
 %
-% Adapts DE/current-to-pbest/1 for permutations:
-%   1. OX1 crossover between current and pbest with F-controlled segment
-%   2. CR-controlled perturbation via swap moves inspired by x_r
+% Canonical JADE (Zhang & Sanderson, 2009) builds a mutant
+%   v = x_i + F(x_pbest - x_i) + F(x_r1 - x_r2)
+% and crosses it with x_i: each component comes from v with probability CR.
+% On permutations:
+%   1. Pull toward pbest: a segment of pbest of length max(1, round(F*N)),
+%      at a random start, with the other jobs in current's relative order.
+%   2. Difference step: ceil(F*k) swap moves toward x_r, where k is the
+%      number of positions at which the step-1 child and x_r differ. Each
+%      swap puts x_r's job at one mismatched position (random order).
+%   3. Crossover: each position takes the mutant's job with probability CR;
+%      the remaining jobs fill the other positions in current's order, so
+%      the result is an exact permutation. CR=0 returns current, CR=1 the
+%      mutant.
 %
 % Args:
 %   current  - Current individual (M*N x 1 flattened)
-%   pbest    - Best from top p% (M*N x 1 flattened)
-%   x_r      - Random from population+archive (M*N x 1 flattened)
-%   CR       - Crossover rate [0,1]
-%   seg_len  - Segment length for OX1 (controlled by F)
+%   pbest    - Random individual from the top p fraction (M*N x 1)
+%   x_r      - Random individual from population + archive (M*N x 1)
+%   CR       - Crossover rate in [0, 1]
+%   F        - Scale factor in (0, 2]; values above 1 act as 1 for step 2
 %   M, N     - Dimensions
+%
+% Returns:
+%   offspring - M*N x 1 flattened permutation of current's job columns
 
     cur_mat = reshape(current, M, N);
     pb_mat = reshape(pbest, M, N);
     xr_mat = reshape(x_r, M, N);
 
-    % Step 1: OX1-like crossover between current and pbest
-    % Segment from pbest, rest filled from current's relative order
+    % Work in job ids: id j = column j of current
+    pb_ids = match_job_columns(pb_mat, cur_mat, 'assign');
+    xr_ids = match_job_columns(xr_mat, cur_mat, 'assign');
+
+    % Step 1: pbest segment, rest in current's order
+    seg_len = max(1, min(N, round(F * N)));
     start = randi(N);
-    seg_end = start + seg_len - 1;
-    if seg_end > N
-        seg_end = N;
-    end
+    seg_pos = start:min(N, start + seg_len - 1);
+    mutant = zeros(1, N);
+    mutant(seg_pos) = pb_ids(seg_pos);
+    rest_ids = setdiff(1:N, mutant(seg_pos), 'stable');   % current's order
+    mutant(setdiff(1:N, seg_pos)) = rest_ids;
 
-    % Build mapping: which column in cur_mat matches each column in pb_mat
-    % (by content equality)
-    % Duplicate-safe: identical jobs are paired by occurrence order
-    pb_to_cur = match_job_columns(pb_mat, cur_mat, 'assign');
-
-    % Child permutation (indices into pb_mat columns)
-    child_perm = zeros(1, N);
-    child_perm(start:seg_end) = start:seg_end;
-    placed = child_perm(start:seg_end);
-
-    % Fill rest from current's order mapped through pbest
-    cur_order_in_pb = pb_to_cur;
-    % Remove placed positions
-    remaining = setdiff(1:N, placed);
-    % Get cur positions not already placed, in current's order
-    cur_cols_remaining = [];
-    for j = 1:N
-        col_in_pb = find(pb_to_cur == j);
-        if ~isempty(col_in_pb) && ~any(col_in_pb == placed)
-            cur_cols_remaining = [cur_cols_remaining, col_in_pb];
+    % Step 2: ceil(F*k) swaps toward x_r
+    mismatched = find(mutant ~= xr_ids);
+    n_swaps = ceil(min(F, 1) * numel(mismatched));
+    for q = mismatched(randperm(numel(mismatched)))
+        if n_swaps == 0
+            break;
+        end
+        if mutant(q) ~= xr_ids(q)
+            other = find(mutant == xr_ids(q), 1);
+            mutant([q, other]) = mutant([other, q]);
+            n_swaps = n_swaps - 1;
         end
     end
 
-    fill_idx = 1;
-    for k = [seg_end+1:N, 1:start-1]
-        if fill_idx <= length(cur_cols_remaining)
-            child_perm(k) = cur_cols_remaining(fill_idx);
-            fill_idx = fill_idx + 1;
-        end
-    end
+    % Step 3: binomial crossover with current, kept a permutation
+    from_mutant = rand(1, N) < CR;
+    child = zeros(1, N);
+    child(from_mutant) = mutant(from_mutant);
+    keep_ids = setdiff(1:N, child(from_mutant), 'stable');  % current's order
+    child(~from_mutant) = keep_ids;
 
-    % Construct offspring from pbest columns in child_perm order
-    child_mat = pb_mat(:, child_perm);
-
-    % Step 2: CR-controlled perturbation inspired by x_r
-    % For each position, with probability CR, swap toward x_r's arrangement
-    if CR > 0
-        % Build x_r's ordering
-        xr_to_child = match_job_columns(xr_mat, child_mat, 'assign');
-
-        % Apply CR-controlled swap moves
-        for k = 1:N
-            if rand() < CR && xr_to_child(k) ~= k
-                % Swap columns k and xr_to_child(k) in child
-                target = xr_to_child(k);
-                if target > 0 && target <= N
-                    tmp = child_mat(:, k);
-                    child_mat(:, k) = child_mat(:, target);
-                    child_mat(:, target) = tmp;
-                    % Update mapping
-                    old_target = xr_to_child(k);
-                    xr_to_child(xr_to_child == k) = old_target;
-                    xr_to_child(k) = k;
-                end
-            end
-        end
-    end
-
-    offspring = child_mat(:);
+    offspring = cur_mat(:, child);
+    offspring = offspring(:);
 end

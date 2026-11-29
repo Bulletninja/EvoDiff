@@ -3,7 +3,7 @@ function test_save_results()
 
     fprintf('  Testing save_results...\n');
 
-    addpath(genpath('src'));
+    addpath(genpath(fullfile(pwd(), 'src')));
 
     %% Test 1: Creates directory and saves .mat file
     fprintf('    [1/4] Creates dir and saves file...');

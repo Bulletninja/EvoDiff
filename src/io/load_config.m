@@ -142,4 +142,21 @@ function config = load_config(filepath)
                 sprintf('Variant %d: jade_c must be in (0, 1]', v));
         end
     end
+
+    % EVODIFF-3: JADE is experimental. The pre-registered benchmark
+    % (scripts/benchmark_jade.m, 2026-11-29) found it worse than OX1, so no
+    % default variant uses it; a config that enables it still runs, with a warning.
+    jade_names = {};
+    for v = 1:length(config.variants)
+        if isfield(config.variants(v), 'jade') && ~isempty(config.variants(v).jade) ...
+                && config.variants(v).jade
+            jade_names{end+1} = sprintf('"%s"', config.variants(v).name);
+        end
+    end
+    if ~isempty(jade_names)
+        warning('load_config:experimentalJade', ...
+            ['Variant(s) %s enable JADE, which is experimental: it lost to the ' ...
+             'OX1 baseline in the pre-registered benchmark (scripts/benchmark_jade.m).'], ...
+            strjoin(jade_names, ', '));
+    end
 end

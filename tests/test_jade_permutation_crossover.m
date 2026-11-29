@@ -1,9 +1,11 @@
 function test_jade_permutation_crossover()
 % TEST_JADE_PERMUTATION_CROSSOVER - Unit tests for the JADE permutation operator
 %
-% Pins the two steps of DE/current-to-pbest/1 for permutations:
-%   step 1 (CR=0): segment from pbest, rest in current's relative order
-%   step 2 (CR=1): swap moves rebuild x_r's arrangement exactly
+% Pins DE/current-to-pbest/1 with binomial crossover, on permutations:
+%   mutant = segment of pbest (length ~F*N) in current's order, then
+%            ceil(F*k) swaps toward x_r (k = positions where they differ)
+%   CR     = probability that a position takes the mutant's job; the rest
+%            keep current's relative order (exact permutation)
 
     fprintf('  Testing JADE permutation crossover...\n');
 
@@ -12,7 +14,7 @@ function test_jade_permutation_crossover()
     [M, N] = size(P);
 
     %% Test 1: Offspring is always a valid permutation
-    fprintf('    [1/3] Valid permutation output...');
+    fprintf('    [1/4] Valid permutation output...');
     for trial = 1:50
         cur = P(:, randperm(N));
         pb = P(:, randperm(N));
@@ -24,34 +26,43 @@ function test_jade_permutation_crossover()
     end
     fprintf(' done\n');
 
-    %% Test 2: CR=0 keeps the pbest segment and current's order for the rest
-    fprintf('    [2/3] CR=0 segment from pbest...');
-    pb = P;
-    cur = P(:, N:-1:1);  % current = pbest reversed
-    xr = P;
+    %% Test 2: CR=0 takes nothing from the mutant: offspring == current
+    fprintf('    [2/4] CR=0 returns current...');
     for trial = 1:20
-        off = reshape(jade_permutation_crossover(cur(:), pb(:), xr(:), 0, N, M, N), M, N);
-        % Expected for start s: [pbest(s-1..1) in current's (reversed) order, pbest(s..N)]
-        matched = false;
-        for s = 1:N
-            expected = [P(:, s-1:-1:1), P(:, s:N)];
-            if isequal(off, expected)
-                matched = true;
-                break;
-            end
-        end
-        assert(matched, sprintf('Trial %d: CR=0 offspring is not pbest segment + current order', trial));
+        cur = P(:, randperm(N));
+        pb = P(:, randperm(N));
+        xr = P(:, randperm(N));
+        off = reshape(jade_permutation_crossover(cur(:), pb(:), xr(:), 0, rand(), M, N), M, N);
+        assert(isequal(off, cur), sprintf('Trial %d: CR=0 offspring differs from current', trial));
     end
     fprintf(' done\n');
 
-    %% Test 3: CR=1 rebuilds x_r exactly when current == pbest
-    fprintf('    [3/3] CR=1 converges to x_r...');
+    %% Test 3: CR=1 returns the full mutant. With current == pbest and F=1,
+    % the difference step fixes every position toward x_r, so mutant == x_r.
+    fprintf('    [3/4] CR=1, F=1 returns the mutant (x_r)...');
     target_orders = {[3 1 5 2 4], [5 4 3 2 1], [2 3 4 5 1]};
     for t = 1:length(target_orders)
         xr = P(:, target_orders{t});
-        off = reshape(jade_permutation_crossover(P(:), P(:), xr(:), 1, randi(N), M, N), M, N);
+        off = reshape(jade_permutation_crossover(P(:), P(:), xr(:), 1, 1, M, N), M, N);
         assert(isequal(off, xr), ...
-            sprintf('Order %s: CR=1 offspring should equal x_r', mat2str(target_orders{t})));
+            sprintf('Order %s: CR=1, F=1 offspring should equal x_r', mat2str(target_orders{t})));
+    end
+    fprintf(' done\n');
+
+    %% Test 4: F scales the difference step: ceil(F*k) swaps toward x_r,
+    % where k is the number of positions where pbest and x_r differ
+    fprintf('    [4/4] F scales the step toward x_r...');
+    xr = P(:, [2 3 4 1 5]);   % one 4-cycle: k=4, and each swap fixes one position until the last
+    k = sum(any(P ~= xr, 1));
+    for F = [0.2 0.5]
+        for trial = 1:20
+            off = reshape(jade_permutation_crossover(P(:), P(:), xr(:), 1, F, M, N), M, N);
+            moved = sum(any(off ~= P, 1));
+            left = sum(any(off ~= xr, 1));
+            assert(moved >= 1 && left <= k - ceil(F * k), ...
+                sprintf('F=%.1f trial %d: moved %d, still %d from x_r (k=%d)', F, trial, moved, left, k));
+            assert(left > 0, sprintf('F=%.1f trial %d: reached x_r with fewer than k swaps', F, trial));
+        end
     end
     fprintf(' done\n');
 
