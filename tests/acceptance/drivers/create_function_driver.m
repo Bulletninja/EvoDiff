@@ -26,6 +26,10 @@ function driver = create_function_driver()
     % Experiment
     driver.run_experiment = @(problems, config) run_experiment(problems, config);
 
+    % Benchmark entry points
+    driver.run_benchmark = @do_run_benchmark;
+    driver.run_quick_test = @do_run_quick_test;
+
     % Verification helpers (shared)
     h = verify_helpers();
     driver.verify_equals = h.verify_equals;
@@ -72,3 +76,20 @@ function problem = do_load_taillard_instance(n)
     problems = load_problems('data/taillard_20x5.json');
     problem = problems(n);
 end
+
+
+function saved = do_run_benchmark(config, problem_idx)
+    w = benchmark_workspace();
+    [cfg_file, out_dir] = w.write_config(config);
+    c = onCleanup(@() w.cleanup(cfg_file, out_dir));
+    result_path = run_benchmark(cfg_file, problem_idx);
+    saved = load(result_path);
+end
+
+function quick = do_run_quick_test()
+    w = benchmark_workspace();
+    w.clear_quick_test_plot(load_config('config/quick_test.json').results_dir);
+    QuickTest;   % the README command, run as written
+    quick = w.load_quick_test_output(result_path);
+end
+

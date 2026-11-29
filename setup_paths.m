@@ -10,6 +10,8 @@ function setup_paths()
     addpath(fullfile(root, 'src', 'core'));
     addpath(fullfile(root, 'src', 'experiment'));
     addpath(fullfile(root, 'src', 'io'));
+    addpath(fullfile(root, 'src', 'stats'));
+    addpath(fullfile(root, 'src', 'visualization'));
     addpath(fullfile(root, 'scripts'));
     addpath(fullfile(root, 'tests'));
     addpath(fullfile(root, 'tests', 'acceptance'));

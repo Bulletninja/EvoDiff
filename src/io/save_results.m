@@ -1,9 +1,12 @@
-function save_results(results, config)
+function filename = save_results(results, config)
 % SAVE_RESULTS Save experiment results to MAT file
 %
 % Args:
 %   results - Struct array from run_experiment()
 %   config  - Config struct from load_config()
+%
+% Returns:
+%   filename - Path of the saved .mat (optional output)
 
     results_dir = config.results_dir;
     if ~exist(results_dir, 'dir'), mkdir(results_dir); end

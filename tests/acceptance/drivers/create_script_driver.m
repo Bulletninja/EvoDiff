@@ -29,6 +29,10 @@ function driver = create_script_driver()
     % Experiment (via CLI)
     driver.run_experiment = @(problems, config) script_run_experiment(problems, config, root);
 
+    % Benchmark entry points (via CLI)
+    driver.run_benchmark = @(config, problem_idx) script_run_benchmark(config, problem_idx, root);
+    driver.run_quick_test = @() script_run_quick_test(root);
+
     % Verification helpers (shared)
     h = verify_helpers();
     driver.verify_equals = h.verify_equals;
@@ -227,3 +231,45 @@ function exp_results = script_run_experiment(problems, config, root)
     exp_results = loaded.exp_results;
     cleanup_temp_files(input_file, output_file, script_file);
 end
+
+function saved = script_run_benchmark(config, problem_idx, root)
+    w = benchmark_workspace();
+    old_dir = cd(root);
+    restore = onCleanup(@() cd(old_dir));
+    [cfg_file, out_dir] = w.write_config(config);
+    c = onCleanup(@() w.cleanup(cfg_file, out_dir));
+    base = tempname();
+    output_file = [base '_out.mat'];
+    script_file = [base '_run.m'];
+
+    fid = fopen(script_file, 'w');
+    write_preamble(fid, root, '');
+    fprintf(fid, 'result_path = run_benchmark(''%s'', %s);\n', ...
+        escape_octave_string(cfg_file), mat2str(problem_idx));
+    fprintf(fid, 'saved = load(result_path);\n');
+    write_epilogue(fid, output_file, 'saved');
+    fclose(fid);
+
+    run_octave_script(script_file, root);
+    loaded = load(output_file);
+    saved = loaded.saved;
+    cleanup_temp_files(output_file, script_file);
+end
+
+% Runs the README's quick validation exactly as a user types it, in a
+% separate Octave process started at the repository root.
+function quick = script_run_quick_test(root)
+    w = benchmark_workspace();
+    old_dir = cd(root);
+    restore = onCleanup(@() cd(old_dir));
+    w.clear_quick_test_plot('results/');
+    cmd = sprintf('cd %s && octave --no-gui --norc --eval "setup_paths(); QuickTest" 2>&1', ...
+        shell_quote(root));
+    [status, output] = system(cmd);
+    tok = regexp(output, 'RESULT_PATH=([^\r\n]+)', 'tokens', 'once');
+    if status ~= 0 || isempty(tok)
+        error('QuickTest failed (status=%d):\n%s', status, output);
+    end
+    quick = w.load_quick_test_output(strtrim(tok{1}));
+end
+

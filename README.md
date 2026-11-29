@@ -9,7 +9,8 @@ Solves permutation-based flow shop scheduling problems using a custom DE variant
 ```matlab
 setup_paths();
 
-% Run a quick validation (1 problem, 3 runs, ~2 seconds)
+% Quick validation: every variant in config/quick_test.json on problem 1
+% (about 8 s); saves a .mat and a convergence plot under results/
 QuickTest
 
 % Or run with custom config
@@ -56,6 +57,7 @@ EvoDiff/
     InitFlowshop.m           # Full benchmark runner
     InitFlowshop_verbose.m   # With checkpointing
     QuickTest.m              # Fast validation
+    run_benchmark.m          # Config -> run_experiment -> saved .mat
   config/
     default.json             # Full experiment config
     quick_test.json          # Fast test config

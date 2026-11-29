@@ -24,6 +24,10 @@ function ctx = create_context(driver)
     % Experiment orchestration
     ctx.experiment.run = driver.run_experiment;
 
+    % Benchmark entry points — what a user runs from the README
+    ctx.benchmark.run = driver.run_benchmark;
+    ctx.benchmark.quick_test = driver.run_quick_test;
+
     % Verification helpers
     ctx.verify.equals = driver.verify_equals;
     ctx.verify.within_bounds = driver.verify_within_bounds;
