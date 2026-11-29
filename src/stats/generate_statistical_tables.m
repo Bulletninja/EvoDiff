@@ -2,7 +2,8 @@ function generate_statistical_tables(results, tables_dir)
 % GENERATE_STATISTICAL_TABLES Produce LaTeX tables with statistical tests
 %
 % Generates:
-%   1. Pairwise Wilcoxon rank-sum test table (p-values between all variant pairs)
+%   1. Pairwise table: exact Wilcoxon signed-rank on per-problem mean RPDs,
+%      Holm-adjusted across pairs (blocked design: same problems for all)
 %   2. Friedman test result with mean ranks
 %   3. Comprehensive results summary with ARPD, std, best, and significance markers
 %
@@ -35,7 +36,28 @@ function generate_statistical_tables(results, tables_dir)
         end
     end
 
-    % === 1. Pairwise Wilcoxon rank-sum test ===
+    % === 1. Pairwise comparison: blocked by problem (EVODIFF-4) ===
+    % Every variant runs on the same problems, so pairs are compared on
+    % per-problem mean RPDs with an exact Wilcoxon signed-rank test, and
+    % the p-values are Holm-adjusted across all k(k-1)/2 pairs. Pooling
+    % runs across problems would test instance difficulty, not variants.
+    pairs = nchoosek(1:num_variants, 2);
+    m = size(pairs, 1);
+    p_raw = ones(m, 1);
+    n_eff = zeros(m, 1);
+    wins = zeros(m, 1);
+    losses = zeros(m, 1);
+    for k = 1:m
+        d = rpd_matrix(:, pairs(k, 1)) - rpd_matrix(:, pairs(k, 2));
+        [p_raw(k), ~, n_eff(k)] = wilcoxon_signedrank(d);
+        wins(k) = sum(d < 0);      % row variant has the lower (better) RPD
+        losses(k) = sum(d > 0);
+    end
+    p_adj = holm_adjust(p_raw);
+    % No adjusted p can fall below m * 2^(1-n): Holm's smallest multiplier
+    % is m, and the smallest exact two-sided p with n problems is 2^(1-n)
+    table_testable = m * 2^(1 - num_problems) < 0.05;
+
     pairwise_file = fullfile(tables_dir, 'pairwise_wilcoxon.tex');
     fid = fopen(pairwise_file, 'w');
     if fid == -1
@@ -45,7 +67,9 @@ function generate_statistical_tables(results, tables_dir)
 
     fprintf(fid, '\\begin{table}[h]\n');
     fprintf(fid, '\\centering\n');
-    fprintf(fid, '\\caption{Pairwise Wilcoxon Rank-Sum Test (p-values)}\n');
+    fprintf(fid, ['\\caption{Pairwise comparison: Wilcoxon signed-rank over %d problems ' ...
+        '(per-problem mean RPD), Holm-adjusted across %d pairs; row vs column, ' ...
+        'W/L = problems where the row variant is better/worse}\n'], num_problems, m);
 
     col_spec = '|l|';
     for v = 1:num_variants
@@ -54,44 +78,28 @@ function generate_statistical_tables(results, tables_dir)
     fprintf(fid, '\\begin{tabular}{%s}\n', col_spec);
     fprintf(fid, '\\hline\n');
 
-    % Header
     fprintf(fid, ' ');
     for v = 1:num_variants
         fprintf(fid, ' & %s', results(1).variants(v).name);
     end
     fprintf(fid, ' \\\\ \\hline\n');
 
-    % p-value matrix
-    p_matrix = ones(num_variants);
     for i = 1:num_variants
         fprintf(fid, '%s', results(1).variants(i).name);
         for j = 1:num_variants
-            if i == j
+            if j <= i
                 fprintf(fid, ' & ---');
-            elseif i < j
-                [pval, ~, ~] = wilcoxon_ranksum(rpd_all{i}, rpd_all{j});
-                p_matrix(i, j) = pval;
-                p_matrix(j, i) = pval;
-                if pval < 0.001
-                    fprintf(fid, ' & $<$0.001***');
-                elseif pval < 0.01
-                    fprintf(fid, ' & %.3f**', pval);
-                elseif pval < 0.05
-                    fprintf(fid, ' & %.3f*', pval);
-                else
-                    fprintf(fid, ' & %.3f', pval);
-                end
+                continue;
+            end
+            k = find(pairs(:, 1) == i & pairs(:, 2) == j);
+            wl = sprintf('(%d/%d)', wins(k), losses(k));
+            if n_eff(k) == 0
+                fprintf(fid, ' & identical');
+            elseif n_eff(k) <= 5 || ~table_testable
+                % 2^(1-n_eff) >= 0.05: this pair cannot reach p < 0.05
+                fprintf(fid, ' & untestable %s', wl);
             else
-                % Mirror the upper triangle
-                if p_matrix(i, j) < 0.001
-                    fprintf(fid, ' & $<$0.001***');
-                elseif p_matrix(i, j) < 0.01
-                    fprintf(fid, ' & %.3f**', p_matrix(i, j));
-                elseif p_matrix(i, j) < 0.05
-                    fprintf(fid, ' & %.3f*', p_matrix(i, j));
-                else
-                    fprintf(fid, ' & %.3f', p_matrix(i, j));
-                end
+                fprintf(fid, ' & %s%s %s', format_p(p_adj(k)), stars(p_adj(k)), wl);
             end
         end
         fprintf(fid, ' \\\\ \\hline\n');
@@ -99,7 +107,14 @@ function generate_statistical_tables(results, tables_dir)
 
     fprintf(fid, '\\end{tabular}\n');
     fprintf(fid, '\\vspace{2mm}\n');
-    fprintf(fid, '\\footnotesize{* $p<0.05$, ** $p<0.01$, *** $p<0.001$}\n');
+    if ~table_testable
+        fprintf(fid, ['\\footnotesize{Too few problems (%d) for %d variants: ' ...
+            'no pair can reach $p<0.05$ after Holm (needs $%d \\cdot 2^{1-n} < 0.05$).}\n'], ...
+            num_problems, num_variants, m);
+    else
+        fprintf(fid, ['\\footnotesize{Holm-adjusted: * $p<0.05$, ** $p<0.01$, *** $p<0.001$. ' ...
+            'untestable: 5 or fewer problems differ, so $p<0.05$ is unreachable.}\n']);
+    end
     fprintf(fid, '\\end{table}\n');
     clear cleanup1;
 
@@ -231,3 +246,25 @@ function generate_statistical_tables(results, tables_dir)
 
     fprintf('Statistical tables: pairwise Wilcoxon, Friedman test, comprehensive summary\n');
 end
+
+
+function s = format_p(p)
+    if p < 0.001
+        s = '$<$0.001';
+    else
+        s = sprintf('%.3f', p);
+    end
+end
+
+function s = stars(p)
+    if p < 0.001
+        s = '***';
+    elseif p < 0.01
+        s = '**';
+    elseif p < 0.05
+        s = '*';
+    else
+        s = '';
+    end
+end
+
