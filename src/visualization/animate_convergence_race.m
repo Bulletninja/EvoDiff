@@ -95,17 +95,20 @@ function animate_convergence_race(results, problem_idx, save_path)
     end
 
     % Stitch into animated GIF using ImageMagick
+    % Every path is shell-quoted: save_path derives from config.results_dir
+    qf = shell_quote(frame_files);
+    qs = shell_quote(save_path);
     if length(frame_files) >= 3
         cmd = sprintf('magick -loop 0 -delay 150 %s -delay 80 %s -delay 300 %s %s', ...
-            frame_files{1}, ...
-            strjoin(frame_files(2:end-1), ' '), ...
-            frame_files{end}, ...
-            save_path);
+            qf{1}, ...
+            strjoin(qf(2:end-1), ' '), ...
+            qf{end}, ...
+            qs);
     elseif length(frame_files) == 2
         cmd = sprintf('magick -loop 0 -delay 150 %s -delay 300 %s %s', ...
-            frame_files{1}, frame_files{end}, save_path);
+            qf{1}, qf{end}, qs);
     else
-        cmd = sprintf('magick -loop 0 -delay 300 %s %s', frame_files{1}, save_path);
+        cmd = sprintf('magick -loop 0 -delay 300 %s %s', qf{1}, qs);
     end
 
     [status, output] = system(cmd);

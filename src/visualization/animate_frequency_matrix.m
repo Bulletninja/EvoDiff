@@ -100,10 +100,13 @@ function animate_frequency_matrix(pop_snapshots, P, save_path, sample_rate)
     end
 
     % Stitch into animated GIF using ImageMagick
+    % Every path is shell-quoted: save_path derives from config.results_dir
     if ~isempty(frame_files) && nargin >= 3 && ~isempty(save_path)
+        qf = shell_quote(frame_files);
+        qs = shell_quote(save_path);
         % Build magick command: 50cs per frame, 200cs for last frame, loop forever
         cmd = sprintf('magick -delay 50 -loop 0 %s -delay 200 %s %s', ...
-            strjoin(frame_files(1:end-1), ' '), frame_files{end}, save_path);
+            strjoin(qf(1:end-1), ' '), qf{end}, qs);
         [status, output] = system(cmd);
         if status ~= 0
             warning('animate_frequency_matrix:convertFailed', ...
