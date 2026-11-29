@@ -20,7 +20,7 @@ jobs:
 
     - name: Run tests
       run: |
-        octave --eval "run_tests('verbose')"
+        octave --no-gui --eval "results = run_tests('verbose'); exit(~results.success)"
 
     - name: Verify QuickTest data loading
       run: |
