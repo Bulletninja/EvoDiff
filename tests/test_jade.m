@@ -2,7 +2,7 @@ function test_jade()
 % TEST_JADE - Test JADE adaptive mutation
     fprintf('  Testing JADE adaptive mutation...\n');
 
-    addpath(genpath('src'));
+    addpath(genpath(fullfile(pwd(), 'src')));
     problems = load_problems('data/taillard_20x5.json');
     prob = problems(1);
 
@@ -25,7 +25,12 @@ function test_jade()
     [M, N] = size(prob.P);
     assert(size(best_ind, 1) == M && size(best_ind, 2) == N, 'Wrong dimensions');
     % Check it's a valid permutation (each job column appears once)
-    assert(best_fit > 0, 'Fitness must be positive');
+    assert(isequal(sortrows(best_ind')', sortrows(prob.P')'), ...
+        'Best individual should be a permutation of the job columns');
+    % Reported fitness must match an independent re-evaluation
+    assert(evaluate_makespan(best_ind) == best_fit, ...
+        sprintf('Reported fitness %g != re-evaluated %g', best_fit, evaluate_makespan(best_ind)));
+    assert(best_fit >= prob.lb, 'Fitness should be >= lower bound');
     fprintf(' done\n');
 
     %% Test 2: JADE converges (monotonically non-increasing best)
@@ -40,15 +45,15 @@ function test_jade()
     %% Test 3: JADE works on larger problems (20x10)
     fprintf('    [3/4] Works on 20x10...');
     p10 = load_problems('data/taillard_20x10.json');
-    [~, fit10] = de_flowshop(p10(1), 30, 10, 'evaluate_makespan', false, 0.5, jade_variant);
-    assert(fit10 > 0 && fit10 < 10000, 'Fitness out of range');
+    [best10, fit10, ~, ~, ~, bpg10] = de_flowshop(p10(1), 30, 10, 'evaluate_makespan', false, 0.5, jade_variant);
+    verify_optimizer_result(best10, fit10, p10(1), 'jade 20x10', bpg10, 10);
     fprintf(' done\n');
 
     %% Test 4: JADE works on 20x20
     fprintf('    [4/4] Works on 20x20...');
     p20 = load_problems('data/taillard_20x20.json');
-    [~, fit20] = de_flowshop(p20(1), 30, 10, 'evaluate_makespan', false, 0.5, jade_variant);
-    assert(fit20 > 0 && fit20 < 20000, 'Fitness out of range');
+    [best20, fit20, ~, ~, ~, bpg20] = de_flowshop(p20(1), 30, 10, 'evaluate_makespan', false, 0.5, jade_variant);
+    verify_optimizer_result(best20, fit20, p20(1), 'jade 20x20', bpg20, 10);
     fprintf(' done\n');
 
     fprintf('  All JADE tests passed!\n');

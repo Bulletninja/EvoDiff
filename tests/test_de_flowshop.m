@@ -44,9 +44,9 @@ function test_de_flowshop()
 
     %% Test 4: Selective mode
     fprintf('    [4/4] Selective mode...');
-    [best_ind_s, best_val_s, ~, ~, ~, ~] = ...
+    [best_ind_s, best_val_s, ~, ~, ~, bpg_s] = ...
         de_flowshop(Prob, NP, gen, 'evaluate_makespan', true);
-    assert(best_val_s > 0 && best_val_s < Inf, 'Selective best should be finite');
+    verify_optimizer_result(best_ind_s, best_val_s, Prob, 'selective', bpg_s, gen);
     fprintf(' done\n');
 
     fprintf('  All de_flowshop tests passed!\n');

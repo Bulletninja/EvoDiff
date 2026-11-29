@@ -21,9 +21,7 @@ function test_de_variants()
         'selective', false, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'test_random_init');
     [best, fit, evals, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
-    assert(isfinite(fit), 'Random init should produce finite fitness');
-    assert(fit >= Prob.lb, 'Fitness should be >= lower bound');
-    assert(isequal(size(best), [M, N]), 'Best individual should be MxN');
+    verify_optimizer_result(best, fit, Prob, 'random init', bpg, max_gen);
     fprintf(' done\n');
 
     %% Test 2: Column-diff crossover (crossover='column_diff')
@@ -32,11 +30,8 @@ function test_de_variants()
         'local_search', false, 'population_reduction', false, ...
         'selective', false, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'test_coldiff');
-    [best, fit, ~, ~, ~, ~] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
-    assert(isfinite(fit), 'Column-diff crossover should produce finite fitness');
-    best_sorted = sortrows(best')';
-    orig_sorted = sortrows(P')';
-    assert(isequal(best_sorted, orig_sorted), 'Result should be valid permutation');
+    [best, fit, ~, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
+    verify_optimizer_result(best, fit, Prob, 'column_diff', bpg, max_gen);
     fprintf(' done\n');
 
     %% Test 3: No local search (local_search=false)
@@ -52,8 +47,8 @@ function test_de_variants()
     variant_ls.local_search_interval = 5;
     variant_ls.name = 'test_with_ls';
     [~, ~, evals_ls, ~, ~, ~] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant_ls);
-    assert(evals_ls >= evals_no_ls, ...
-        sprintf('LS version (%d evals) should use >= no-LS (%d evals)', evals_ls, evals_no_ls));
+    assert(evals_ls > evals_no_ls, ...
+        sprintf('LS version (%d evals) should use more than no-LS (%d evals)', evals_ls, evals_no_ls));
     fprintf(' done\n');
 
     %% Test 4: No population reduction (population_reduction=false)
@@ -62,8 +57,8 @@ function test_de_variants()
         'local_search', false, 'population_reduction', false, ...
         'selective', false, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'test_no_reduction');
-    [~, fit, evals, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
-    assert(isfinite(fit), 'No-reduction variant should produce finite fitness');
+    [best, fit, evals, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
+    verify_optimizer_result(best, fit, Prob, 'no reduction', bpg, max_gen);
     expected_evals = NP + NP * max_gen;
     assert(evals == expected_evals, ...
         sprintf('Without reduction, expected %d evals, got %d', expected_evals, evals));
@@ -76,10 +71,9 @@ function test_de_variants()
         'selective', false, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'test_minimal');
     [best, fit, evals, difflb, diffub, bpg] = de_flowshop(Prob, 2, 1, f, false, 0.5, variant);
-    assert(isfinite(fit), 'Minimal run should produce finite fitness');
-    assert(evals >= 2, 'Should have at least NP initial evaluations');
-    assert(length(bpg) == 1, 'Should have 1 generation of history');
-    assert(difflb >= 0, 'Difference from LB should be non-negative');
+    verify_optimizer_result(best, fit, Prob, 'minimal', bpg, 1);
+    assert(evals == 2 + 2 * 1, sprintf('Minimal run: expected 4 evals, got %d', evals));
+    assert(difflb == fit - Prob.lb, 'difflb should be fitness minus lower bound');
     fprintf(' done\n');
 
     %% Test 6: Selective + column_diff
@@ -88,11 +82,12 @@ function test_de_variants()
         'local_search', false, 'population_reduction', false, ...
         'selective', true, 'selection_ratio', 0.3, ...
         'local_search_interval', 10, 'name', 'sel_coldiff');
-    [best, fit, evals, ~, ~, ~] = de_flowshop(Prob, NP, max_gen, f, true, 0.3, variant);
-    assert(isfinite(fit), 'Selective+coldiff should produce finite fitness');
-    % Selective breeds fewer => fewer evals per gen
+    [best, fit, evals, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, true, 0.3, variant);
+    verify_optimizer_result(best, fit, Prob, 'selective+coldiff', bpg, max_gen);
+    % Selective breeds only the top ceil(0.3*NP) each generation (no LS, no reduction)
     mid = ceil(0.3 * NP);
-    assert(evals <= NP + mid * max_gen + 10, 'Selective should use fewer evals');
+    assert(evals == NP + mid * max_gen, ...
+        sprintf('Selective: expected %d evals, got %d', NP + mid * max_gen, evals));
     fprintf(' done\n');
 
     %% Test 7: Random init + population reduction
@@ -101,9 +96,8 @@ function test_de_variants()
         'local_search', false, 'population_reduction', true, ...
         'selective', false, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'rand_popred');
-    [best, fit, ~, ~, ~, ~] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
-    assert(isfinite(fit), 'Random+reduction should produce finite fitness');
-    assert(isequal(size(best), [M, N]), 'Should return valid dimensions');
+    [best, fit, ~, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
+    verify_optimizer_result(best, fit, Prob, 'random+reduction', bpg, max_gen);
     fprintf(' done\n');
 
     %% Test 8: JADE + selective
@@ -113,9 +107,8 @@ function test_de_variants()
         'selective', true, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'jade_sel', ...
         'jade', true, 'jade_c', 0.1, 'jade_p', 0.2);
-    [best, fit, ~, ~, ~, ~] = de_flowshop(Prob, NP, max_gen, f, true, 0.5, variant);
-    assert(isfinite(fit), 'JADE+selective should produce finite fitness');
-    assert(fit >= Prob.lb, 'Fitness should be >= lower bound');
+    [best, fit, ~, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, true, 0.5, variant);
+    verify_optimizer_result(best, fit, Prob, 'jade+selective', bpg, max_gen);
     fprintf(' done\n');
 
     %% Test 9: JADE + random init + population reduction
@@ -125,8 +118,8 @@ function test_de_variants()
         'selective', false, 'selection_ratio', 0.5, ...
         'local_search_interval', 10, 'name', 'jade_rand_red', ...
         'jade', true, 'jade_c', 0.1, 'jade_p', 0.1);
-    [best, fit, ~, ~, ~, ~] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
-    assert(isfinite(fit), 'JADE+random+reduction should produce finite fitness');
+    [best, fit, ~, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, false, 0.5, variant);
+    verify_optimizer_result(best, fit, Prob, 'jade+random+reduction', bpg, max_gen);
     fprintf(' done\n');
 
     %% Test 10: Full hybrid — all features enabled
@@ -137,10 +130,9 @@ function test_de_variants()
         'local_search_interval', 5, 'name', 'full_hybrid', ...
         'jade', true, 'jade_c', 0.1, 'jade_p', 0.1);
     [best, fit, evals, difflb, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, true, 0.5, variant);
-    assert(isfinite(fit), 'Full hybrid should produce finite fitness');
-    assert(fit >= Prob.lb, 'Fitness should be >= lower bound');
+    verify_optimizer_result(best, fit, Prob, 'full hybrid', bpg, max_gen);
     assert(evals > NP, 'Should use more than NP evaluations');
-    assert(difflb >= 0, 'Difference from LB should be non-negative');
+    assert(difflb == fit - Prob.lb, 'difflb should be fitness minus lower bound');
     fprintf(' done\n');
 
     fprintf('  All DE variant tests passed!\n');
