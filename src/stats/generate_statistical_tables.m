@@ -36,6 +36,20 @@ function generate_statistical_tables(results, tables_dir)
         end
     end
 
+    % Evaluations per variant: mean over runs, then over problems. Variants
+    % can spend very different budgets (selective breeds only part of the
+    % population per generation), so every comparison table points to it.
+    mean_evals = zeros(1, num_variants);
+    for v = 1:num_variants
+        per_problem = zeros(num_problems, 1);
+        for p = 1:num_problems
+            per_problem(p) = mean(results(p).variants(v).stats.nfevals);
+        end
+        mean_evals(v) = mean(per_problem);
+    end
+    budget_note = ['Variants may use different evaluation budgets; ' ...
+        'see Mean evals in the summary table.'];
+
     % === 1. Pairwise comparison: blocked by problem (EVODIFF-4) ===
     % Every variant runs on the same problems, so pairs are compared on
     % per-problem mean RPDs with an exact Wilcoxon signed-rank test, and
@@ -106,7 +120,7 @@ function generate_statistical_tables(results, tables_dir)
     end
 
     fprintf(fid, '\\end{tabular}\n');
-    fprintf(fid, '\\vspace{2mm}\n');
+    fprintf(fid, '\\par\\vspace{2mm}\n');
     if ~table_testable
         fprintf(fid, ['\\footnotesize{Too few problems (%d) for %d variants: ' ...
             'no pair can reach $p<0.05$ after Holm (needs $%d \\cdot 2^{1-n} < 0.05$).}\n'], ...
@@ -115,6 +129,7 @@ function generate_statistical_tables(results, tables_dir)
         fprintf(fid, ['\\footnotesize{Holm-adjusted: * $p<0.05$, ** $p<0.01$, *** $p<0.001$. ' ...
             'untestable: 5 or fewer problems differ, so $p<0.05$ is unreachable.}\n']);
     end
+    fprintf(fid, '\\par\\footnotesize{%s}\n', budget_note);
     fprintf(fid, '\\end{table}\n');
     clear cleanup1;
 
@@ -154,6 +169,8 @@ function generate_statistical_tables(results, tables_dir)
     fprintf(fid, '} \\\\ \\hline\n');
 
     fprintf(fid, '\\end{tabular}\n');
+    fprintf(fid, '\\par\\vspace{2mm}\n');
+    fprintf(fid, '\\par\\footnotesize{%s}\n', budget_note);
     fprintf(fid, '\\end{table}\n');
     clear cleanup2;
 
@@ -225,6 +242,13 @@ function generate_statistical_tables(results, tables_dir)
         else
             fprintf(fid, ' & %.2f', fri_ranks(v));
         end
+    end
+    fprintf(fid, ' \\\\ \\hline\n');
+
+    % Mean evaluations (mean over runs, then problems)
+    fprintf(fid, 'Mean evals');
+    for v = 1:num_variants
+        fprintf(fid, ' & %.0f', mean_evals(v));
     end
     fprintf(fid, ' \\\\ \\hline\n');
 

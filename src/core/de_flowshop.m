@@ -147,7 +147,10 @@ NP_min = max(4, round(NP * 0.1));
 % Shuffling indices
 rot = (0:1:NP-1);
 
-% CR-102: Selective breeding (truncation selection)
+% CR-102: Partial generation. With selective, mid = ceil(ratio*NP) random
+% parents a1(1:mid) breed each generation and each offspring competes with
+% its own parent. This is not truncation: fitness does not pick who breeds.
+% The 2015 "bottom frozen" behaviour went away with CR-101 (4a2b153).
 mid = NP;
 if selective
     mid = ceil(selection_ratio * NP);

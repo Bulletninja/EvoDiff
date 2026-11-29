@@ -51,6 +51,8 @@ When `selective=true`, only positions `1:mid` are mutated. Population is sorted 
 
 **Fix**: Use `randperm(NP, mid)` for mutation targets, or document as intentional.
 
+**Status 2026-11-29: RESOLVED by CR-101** (`4a2b153`). Parents `a1(1:mid)` are a random subset and each offspring replaces its own parent, so nothing is frozen. The location above is stale (the code is now at `de_flowshop.m:150-245`). Guarded by `tests/test_de_variants.m` [11/11]: 0 of 15 initial bottom-half individuals survive 30 generations, against 15 of 15 under the old rule.
+
 ---
 
 ### 3. CR-103: permutation_mutate Returns Clone When Parents Identical
@@ -149,7 +151,7 @@ The v1 fixes eliminated all security-critical issues, all architecture-critical 
 | Priority | Finding(s) | Severity | Description |
 |----------|-----------|----------|-------------|
 | 1 | CR-101 | CRITICAL | Fix DE selection replacement index |
-| 2 | CR-102 | HIGH | Address selective mode population freeze |
+| 2 | CR-102 | HIGH | Address selective mode population freeze (resolved by CR-101, 2026-11-29) |
 | 3 | CR-103 | HIGH | Add fallback mutation for identical parents |
 | 4 | CR-112+SEC-006 | MEDIUM | Deep checkpoint validation (convergence) |
 | 5 | CON-001+CON-006 | MEDIUM | run_experiment struct translation (convergence) |

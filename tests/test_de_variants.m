@@ -15,7 +15,7 @@ function test_de_variants()
     [M, N] = size(P);
 
     %% Test 1: Random initialization (init_method='random')
-    fprintf('    [1/10] init_method=random...');
+    fprintf('    [1/11] init_method=random...');
     variant = struct('init_method', 'random', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', false, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -25,7 +25,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 2: Column-diff crossover (crossover='column_diff')
-    fprintf('    [2/10] crossover=column_diff...');
+    fprintf('    [2/11] crossover=column_diff...');
     variant = struct('init_method', 'neh', 'crossover', 'column_diff', ...
         'local_search', false, 'population_reduction', false, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -35,7 +35,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 3: No local search (local_search=false)
-    fprintf('    [3/10] local_search=false...');
+    fprintf('    [3/11] local_search=false...');
     variant = struct('init_method', 'neh', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', true, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -52,7 +52,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 4: No population reduction (population_reduction=false)
-    fprintf('    [4/10] population_reduction=false...');
+    fprintf('    [4/11] population_reduction=false...');
     variant = struct('init_method', 'neh', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', false, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -65,7 +65,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 5: Minimal config (NP=2, max_gen=1)
-    fprintf('    [5/10] Minimal NP=2, gen=1...');
+    fprintf('    [5/11] Minimal NP=2, gen=1...');
     variant = struct('init_method', 'random', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', false, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -77,21 +77,21 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 6: Selective + column_diff
-    fprintf('    [6/10] selective + column_diff...');
+    fprintf('    [6/11] selective + column_diff...');
     variant = struct('init_method', 'neh', 'crossover', 'column_diff', ...
         'local_search', false, 'population_reduction', false, ...
         'selective', true, 'selection_ratio', 0.3, ...
         'local_search_interval', 10, 'name', 'sel_coldiff');
     [best, fit, evals, ~, ~, bpg] = de_flowshop(Prob, NP, max_gen, f, true, 0.3, variant);
     verify_optimizer_result(best, fit, Prob, 'selective+coldiff', bpg, max_gen);
-    % Selective breeds only the top ceil(0.3*NP) each generation (no LS, no reduction)
+    % Selective: ceil(0.3*NP) random parents breed each generation (no LS, no reduction)
     mid = ceil(0.3 * NP);
     assert(evals == NP + mid * max_gen, ...
         sprintf('Selective: expected %d evals, got %d', NP + mid * max_gen, evals));
     fprintf(' done\n');
 
     %% Test 7: Random init + population reduction
-    fprintf('    [7/10] random + pop_reduction...');
+    fprintf('    [7/11] random + pop_reduction...');
     variant = struct('init_method', 'random', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', true, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -101,7 +101,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 8: JADE + selective
-    fprintf('    [8/10] jade + selective...');
+    fprintf('    [8/11] jade + selective...');
     variant = struct('init_method', 'neh', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', false, ...
         'selective', true, 'selection_ratio', 0.5, ...
@@ -112,7 +112,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 9: JADE + random init + population reduction
-    fprintf('    [9/10] jade + random + pop_reduction...');
+    fprintf('    [9/11] jade + random + pop_reduction...');
     variant = struct('init_method', 'random', 'crossover', 'ox1', ...
         'local_search', false, 'population_reduction', true, ...
         'selective', false, 'selection_ratio', 0.5, ...
@@ -123,7 +123,7 @@ function test_de_variants()
     fprintf(' done\n');
 
     %% Test 10: Full hybrid — all features enabled
-    fprintf('    [10/10] Full hybrid (all features)...');
+    fprintf('    [10/11] Full hybrid (all features)...');
     variant = struct('init_method', 'neh', 'crossover', 'ox1', ...
         'local_search', true, 'population_reduction', true, ...
         'selective', true, 'selection_ratio', 0.5, ...
@@ -133,6 +133,22 @@ function test_de_variants()
     verify_optimizer_result(best, fit, Prob, 'full hybrid', bpg, max_gen);
     assert(evals > NP, 'Should use more than NP evaluations');
     assert(difflb == fit - Prob.lb, 'difflb should be fitness minus lower bound');
+    fprintf(' done\n');
+
+    %% Test 11: selective does not freeze the worst individuals. Parents are
+    % a random subset and each offspring competes with its own parent, so the
+    % initial bottom half gets replaced (the 2015 rule kept all of it).
+    fprintf('    [11/11] selective replaces the initial bottom half...');
+    variant = struct('init_method', 'random', 'crossover', 'ox1', ...
+        'local_search', false, 'population_reduction', false, ...
+        'selective', true, 'selection_ratio', 0.5, ...
+        'local_search_interval', 10, 'name', 'sel_unfrozen');
+    NP_s = 30;
+    [~, ~, ~, ~, ~, ~, snaps] = de_flowshop(Prob, NP_s, 30, f, true, 0.5, variant);
+    bottom = snaps{1}(:, NP_s/2 + 1:NP_s);
+    survivors = sum(ismember(bottom', snaps{end}', 'rows'));
+    assert(survivors < NP_s / 2, ...
+        sprintf('all %d initial bottom-half individuals survived 30 generations', survivors));
     fprintf(' done\n');
 
     fprintf('  All DE variant tests passed!\n');

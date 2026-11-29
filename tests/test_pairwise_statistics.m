@@ -9,7 +9,7 @@ function test_pairwise_statistics()
     addpath(genpath(fullfile(pwd(), 'src')));
 
     %% Test 1: signed-rank known values
-    fprintf('    [1/7] Signed-rank exact p-values...');
+    fprintf('    [1/8] Signed-rank exact p-values...');
     [p, ~, n_eff] = wilcoxon_signedrank(ones(10, 1));
     assert(abs(p - 2 / 2^10) < 1e-12 && n_eff == 10, sprintf('all positive n=10: p=%g', p));
     [p, ~, n_eff] = wilcoxon_signedrank(zeros(7, 1));
@@ -19,7 +19,7 @@ function test_pairwise_statistics()
     fprintf(' done\n');
 
     %% Test 2: ties use midranks; matches brute-force enumeration of signs
-    fprintf('    [2/7] Ties and random cases match enumeration...');
+    fprintf('    [2/8] Ties and random cases match enumeration...');
     cases = {[1 1 -1 2 2 -3 4 4 4 -5], [0.5 -0.5 0.5 1 -2 2 3], randn(1, 9), ...
              round(randn(1, 12) * 2)};
     for c = 1:numel(cases)
@@ -31,7 +31,7 @@ function test_pairwise_statistics()
     fprintf(' done\n');
 
     %% Test 3: Holm adjustment
-    fprintf('    [3/7] Holm adjustment...');
+    fprintf('    [3/8] Holm adjustment...');
     adj = holm_adjust([0.01 0.04 0.03]);
     assert(max(abs(adj - [0.03 0.06 0.06])) < 1e-12, sprintf('got %s', mat2str(adj)));
     assert(isequal(holm_adjust([0.5 0.9]), [1 1]), 'capped at 1 and monotone');
@@ -39,7 +39,7 @@ function test_pairwise_statistics()
 
     %% Test 4: a small, consistent win across problems of very different
     % difficulty is significant (pooling runs across problems hides it)
-    fprintf('    [4/7] Blocked by problem, not pooled...');
+    fprintf('    [4/8] Blocked by problem, not pooled...');
     levels = [1 5 10 20 40 60 80 100 150 200];
     rpd = cat(3, levels' - 0.1, levels');        % A beats B by 0.1 on all 10
     cells = table_cells(make_results(rpd, {'A', 'B'}));
@@ -48,7 +48,7 @@ function test_pairwise_statistics()
     fprintf(' done\n');
 
     %% Test 5: Holm's step-down: with m=10 the n_eff=6 pair still stars
-    fprintf('    [5/7] m=10, the n_eff=6 cell stars...');
+    fprintf('    [5/8] m=10, the n_eff=6 cell stars...');
     n = 10;
     base = repmat([1 2 3 4 4], n, 1);
     base(1:6, 4) = 4.5;                           % D vs E differ on 6 problems only
@@ -61,7 +61,7 @@ function test_pairwise_statistics()
     fprintf(' done\n');
 
     %% Test 6: per-cell gates: n_eff <= 5 is untestable, n_eff = 0 identical
-    fprintf('    [6/7] Untestable and identical cells...');
+    fprintf('    [6/8] Untestable and identical cells...');
     base = repmat([1 2 2], n, 1);
     base(1:5, 3) = 3;                             % B vs C differ on 5 problems
     cells = table_cells(make_results(reshape(base, n, 1, 3), {'A', 'B', 'C'}));
@@ -73,13 +73,39 @@ function test_pairwise_statistics()
     fprintf(' done\n');
 
     %% Test 7: table gate: too few problems for any star
-    fprintf('    [7/7] Too few problems: note, no stars...');
+    fprintf('    [7/8] Too few problems: note, no stars...');
     rpd = cat(3, (1:5)' - 0.1, (1:5)');           % k=2, n=5: best p = 2/32 > 0.05
     [cells, tex] = table_cells(make_results(rpd, {'A', 'B'}));
     assert(isempty(strfind(cells{1, 2}, '*')), 'no star with n=5');
     assert(~isempty(strfind(tex, 'Too few problems')), 'table explains why there are no stars');
     assert(~isempty(strfind(tex, 'signed-rank')) && ~isempty(strfind(tex, 'Holm')), ...
         'caption names the test and the correction');
+    fprintf(' done\n');
+
+    %% Test 8: the budget is visible wherever variants are compared:
+    % a Mean evals row (mean over runs, then problems) and a caption note
+    fprintf('    [8/8] Mean evals row and budget footnote...');
+    results = make_results(cat(3, (1:10)', (1:10)' + 1), {'A', 'B'});
+    for p = 1:10
+        results(p).variants(1).stats.nfevals = [100; 200];   % mean 150
+        results(p).variants(2).stats.nfevals = [50; 51];     % mean 50.5
+    end
+    results(10).variants(2).stats.nfevals = [60; 61];        % problem 10: 60.5
+    dir_ = [tempname() '_tables'];
+    mkdir(dir_);
+    c = onCleanup(@() rmdir(dir_, 's'));
+    generate_statistical_tables(results, dir_);
+    summary = fileread(fullfile(dir_, 'comprehensive_summary.tex'));
+    row = regexp(summary, 'Mean evals[^\n]*', 'match', 'once');
+    assert(~isempty(row), 'summary has no Mean evals row');
+    parts = strtrim(strsplit(regexprep(row, '\\\\.*$', ''), '&'));
+    assert(strcmp(parts{2}, '150') && strcmp(parts{3}, '52'), ...
+        sprintf('Mean evals cells should be 150 and 52 (51.5 rounded): %s', row));
+    for t = {'pairwise_wilcoxon.tex', 'friedman_test.tex'}
+        tex = fileread(fullfile(dir_, t{1}));
+        assert(~isempty(strfind(tex, 'different evaluation budgets')), ...
+            sprintf('%s does not warn about evaluation budgets', t{1}));
+    end
     fprintf(' done\n');
 
     fprintf('  All pairwise statistics tests passed!\n');

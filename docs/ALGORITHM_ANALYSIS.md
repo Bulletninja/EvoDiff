@@ -197,6 +197,8 @@ end
 - **Pro**: Reduces wasted evaluations on poor individuals
 - **Pro**: Increases selection pressure
 - **Con**: Reduces diversity (bottom 50% never improved)
+
+> **Note 2026-11-29 (EVODIFF-6):** this section describes the 2015 code, and even there the parents were random, not the top 50%: the 2015 code (`git show 860e7a0:EvoDif_Programa.m`) drew random parents (`a1 = randperm(NP)`, line 80) and had each offspring compete with sorted slot i (`if (val_tmp <= val(i))`, `poblacion(:,i) = ui(:,i)`, lines 107-108). Only the replaced slots were the top `mid`, which froze the bottom. Since CR-101 (`4a2b153`) each offspring competes with its own parent, so `selective` is a partial generation: `mid` random parents per generation, about `ratio`·NP evaluations each. `tests/test_de_variants.m` [11/11] checks that the initial bottom half gets replaced.
 - **Con**: Risk of premature convergence
 - **Unconventional**: Not standard in DE or GA literature
 
@@ -385,6 +387,8 @@ end
 ```
 
 Or eliminate bottom 50% entirely and reduce NP to 250.
+
+> **Note 2026-11-29 (EVODIFF-6):** the stagnant bottom half described here was the 2015 rule; it no longer happens (see §3.2's note). What remains is the budget: at equal generations `selective` spends fewer evaluations than `normal` — about `ratio` of the breeding evaluations without local search or population reduction, and 1442 vs 2012 (72%) on `config/quick_test.json`, where both are on — and at an equal evaluation budget the two were indistinguishable on Taillard 20x5 (ARPD 2.41 vs 2.47, 17 of 30 pairs tied). The report's summary table has a Mean evals row.
 
 ---
 

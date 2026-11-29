@@ -69,6 +69,7 @@ for j=1:1  % SHOULD BE 1:10!
 - This is NOT true Differential Evolution (no arithmetic mutation)
 - It's a custom permutation-based EA with DE-inspired structure
 - "Selective breeding" is actually truncation selection (unconventional)
+  - *Note 2026-11-29 (EVODIFF-6): not truncation, even in 2015: the 2015 code (`git show 860e7a0:EvoDif_Programa.m`) drew random parents (`a1 = randperm(NP)`, line 80) and had each offspring compete with sorted slot i (`if (val_tmp <= val(i))`, `poblacion(:,i) = ui(:,i)`, lines 107-108). Today it is a partial generation of `mid` random parents; see `docs/ALGORITHM_ANALYSIS.md` §3.2.*
 - 5-10 years behind state-of-the-art (no adaptive mechanisms)
 
 ### 3. Performance Issues
