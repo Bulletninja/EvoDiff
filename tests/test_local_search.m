@@ -10,7 +10,7 @@ function test_local_search()
     for trial = 1:5
         rp = random_permutation(P);
         initial_ms = evaluate_makespan(reshape(rp, M, N));
-        [improved, ms, ~] = local_search_insert(P, rp, M, N);
+        [improved, ms, ~] = local_search_insert(@evaluate_makespan, rp, M, N);
         assert(ms <= initial_ms, ...
             sprintf('Local search should not worsen: %d -> %d', initial_ms, ms));
         % Verify reported makespan matches actual
@@ -23,7 +23,7 @@ function test_local_search()
     %% Test 2: Output is valid permutation
     fprintf('    [2/5] Valid permutation output...');
     rp = random_permutation(P);
-    [improved, ~, ~] = local_search_insert(P, rp, M, N);
+    [improved, ~, ~] = local_search_insert(@evaluate_makespan, rp, M, N);
     imp_mat = reshape(improved, M, N);
     orig_sorted = sortrows(P')';
     imp_sorted = sortrows(imp_mat')';
@@ -34,7 +34,7 @@ function test_local_search()
     %% Test 3: Evaluation count is positive and reasonable
     fprintf('    [3/5] Evaluation counting...');
     rp = random_permutation(P);
-    [~, ~, ls_evals] = local_search_insert(P, rp, M, N);
+    [~, ~, ls_evals] = local_search_insert(@evaluate_makespan, rp, M, N);
     assert(ls_evals >= 1, 'Should have at least 1 evaluation (initial)');
     % Upper bound: at most N*(N-1) per pass, and passes are bounded
     % but we just check it's not absurdly large
@@ -46,8 +46,8 @@ function test_local_search()
     fprintf('    [4/5] Already-optimal stability...');
     % Run local search twice — second time should be a no-op
     rp = random_permutation(P);
-    [improved1, ms1, evals1] = local_search_insert(P, rp, M, N);
-    [improved2, ms2, evals2] = local_search_insert(P, improved1, M, N);
+    [improved1, ms1, evals1] = local_search_insert(@evaluate_makespan, rp, M, N);
+    [improved2, ms2, evals2] = local_search_insert(@evaluate_makespan, improved1, M, N);
     assert(ms1 == ms2, 'Second local search should not improve further');
     assert(isequal(improved1, improved2), 'Solution should be unchanged');
     % Second run should use only 1 eval (initial) + N*(N-1) evals finding no improvement
@@ -58,7 +58,7 @@ function test_local_search()
     fprintf('    [5/5] Single job edge case...');
     P_one = [10; 20; 30];
     perm_one = P_one(:);
-    [out, ms_one, evals_one] = local_search_insert(P_one, perm_one, 3, 1);
+    [out, ms_one, evals_one] = local_search_insert(@evaluate_makespan, perm_one, 3, 1);
     assert(isequal(out, perm_one), 'Single job should return itself');
     assert(ms_one == evaluate_makespan(P_one), 'Makespan should match');
     assert(evals_one == 1, 'Single job should only need initial evaluation');

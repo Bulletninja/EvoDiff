@@ -98,11 +98,18 @@ end
 
 generation = 1;
 
+% Convert string to function handle for performance (CR-016). Done before
+% initialization: NEH and local search score with f too (EVODIFF-7).
+if ischar(f)
+    f = str2func(f);
+end
+
 % Initialize population: each column is a flattened job matrix
 population = zeros(M*N, NP);
 if strcmp(init_method, 'neh')
-    % ALG-001: seed first member with NEH heuristic
-    population(:,1) = neh_heuristic(J);
+    % ALG-001: seed first member with NEH heuristic (its f calls are not
+    % counted in num_evals, as before)
+    population(:,1) = neh_heuristic(J, f);
     start_idx = 2;
 else
     start_idx = 1;
@@ -114,11 +121,6 @@ end
 fitness          = zeros(NP, 1);
 best_individual  = zeros(M*N, 1);
 num_evals        = 0;
-
-% Convert string to function handle for performance (CR-016)
-if ischar(f)
-    f = str2func(f);
-end
 
 % Initial evaluation
 for i = 1:NP
@@ -259,7 +261,7 @@ while generation <= max_generations
 
     % ALG-002: local search on best individual at configured interval
     if use_local_search && mod(generation, ls_interval) == 0
-        [ls_perm, ls_ms, ls_evals] = local_search_insert(J, best_individual, M, N);
+        [ls_perm, ls_ms, ls_evals] = local_search_insert(f, best_individual, M, N);
         num_evals = num_evals + ls_evals;
         if ls_ms < best_fitness
             best_fitness = ls_ms;
