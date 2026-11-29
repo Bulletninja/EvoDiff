@@ -27,14 +27,18 @@ git clone https://github.com/yourusername/EvoDiff.git
 cd EvoDiff
 ```
 
-Then in MATLAB/Octave:
+Then in Octave:
 
 ```matlab
 setup_paths();
 run_tests();  % Verify everything works
 ```
 
-Requirements: MATLAB R2016b+ or GNU Octave 4.0+
+Requirements: GNU Octave 7 or later. The minimum is derived from the two newest
+built-ins the code uses, `jsondecode` and `rng`; it is not run in CI. CI tests
+Ubuntu's Octave package (its version is printed in the log), and development
+uses Octave 11.3. MATLAB is not tested: `run_experiment` flushes progress output
+with `fflush(stdout)` only under Octave, and nothing else has been checked there.
 
 ## Project Structure
 

@@ -40,7 +40,7 @@ function results = run_experiment(problems, config)
         num_problems, num_variants, N, total_runs);
     fprintf('  NP=%d, gen=%d, jobs=%dx%d\n', NP, max_gen, prob_N, prob_M);
     fprintf('\n');
-    fflush(stdout);
+    flush_output();
 
     exp_tic = tic();
 
@@ -64,7 +64,7 @@ function results = run_experiment(problems, config)
     for j = 1:num_problems
         [pM, pN] = size(problems(j).P);
         fprintf('  Problem %d/%d (%dx%d, UB=%d)\n', j, num_problems, pN, pM, problems(j).ub);
-        fflush(stdout);
+        flush_output();
 
         for v = 1:num_variants
             var = variants(v);
@@ -93,7 +93,7 @@ function results = run_experiment(problems, config)
                 filled = round(bar_len * (i-1) / N);
                 bar_str = [repmat('#', 1, filled), repmat('.', 1, bar_len - filled)];
                 fprintf('\r    %-12s [%s] %d/%d  ', padded_name, bar_str, i-1, N);
-                fflush(stdout);
+                flush_output();
 
                 try
                     [~, run_fit, num_evals, difflb, diffub, best_per_gen] = ...
@@ -120,16 +120,16 @@ function results = run_experiment(problems, config)
             bar_str = repmat('#', 1, bar_len);
             fprintf('\r    %-12s [%s] %d/%d  best=%-5d RPD=%.2f%%  [%.1fs]\n', ...
                 padded_name, bar_str, N, N, var_best, rpd, var_elapsed);
-            fflush(stdout);
+            flush_output();
         end
         fprintf('\n');
-        fflush(stdout);
+        flush_output();
     end
 
     % Summary
     total_elapsed = toc(exp_tic);
     fprintf('  Complete: %d runs in %.1fs (%.2fs/run)\n\n', ...
         total_runs, total_elapsed, total_elapsed / total_runs);
-    fflush(stdout);
+    flush_output();
 
 end

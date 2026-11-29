@@ -5,7 +5,7 @@
 Open an issue with:
 1. Steps to reproduce
 2. Expected vs actual behavior
-3. MATLAB/Octave version
+3. Octave version (`version()`)
 4. Error message and stack trace
 
 ## Adding a New Problem Type
@@ -28,6 +28,8 @@ Open an issue with:
 - **Functions**: One function per file, filename matches function name
 - **Documentation**: Every function has a header comment with Args/Returns
 - **Tests**: Every new function has a corresponding `test_*.m` file
+- **Octave version**: a change that uses a built-in newer than Octave 7 updates
+  the Requirements line in `README.md`, because CI does not run Octave 7
 
 ## Running Tests
 
