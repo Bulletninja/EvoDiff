@@ -19,15 +19,8 @@ function offspring = order_crossover(p, m, M, N)
 
     % Map parent 2's columns to parent 1's column indices
     % m_as_p(k) = j means column k of m_mat matches column j of p_mat
-    m_as_p = zeros(1, N);
-    for k = 1:N
-        for j = 1:N
-            if isequal(m_mat(:,k), p_mat(:,j))
-                m_as_p(k) = j;
-                break;
-            end
-        end
-    end
+    % Duplicate-safe: identical jobs are paired by occurrence order
+    m_as_p = match_job_columns(m_mat, p_mat, 'assign');
 
     % Select random crossover segment [i1, i2]
     pts = sort(randperm(N, 2));

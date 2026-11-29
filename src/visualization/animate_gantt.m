@@ -18,15 +18,7 @@ function animate_gantt(P, schedule, problem_id, save_path)
     [full_ms, ~] = evaluate_makespan(schedule);
 
     % Map scheduled columns to original job indices (once, before animation)
-    job_indices = zeros(1, N);
-    for j = 1:N
-        for k = 1:size(P, 2)
-            if isequal(schedule(:, j), P(:, k))
-                job_indices(j) = k;
-                break;
-            end
-        end
-    end
+    job_indices = match_job_columns(schedule, P, 'assign');
 
     % Generate stable job colors (same seed as plot_gantt)
     job_colors = jet(size(P, 2));

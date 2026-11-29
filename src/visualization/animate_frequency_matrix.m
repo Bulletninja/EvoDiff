@@ -19,11 +19,6 @@ function animate_frequency_matrix(pop_snapshots, P, save_path, sample_rate)
     [M, N] = size(P);
     num_gens = length(pop_snapshots);
 
-    % Build job column lookup
-    P_cols = cell(N, 1);
-    for j = 1:N
-        P_cols{j} = P(:, j);
-    end
 
     % Select generations to render
     gen_indices = 1:sample_rate:num_gens;
@@ -49,14 +44,9 @@ function animate_frequency_matrix(pop_snapshots, P, save_path, sample_rate)
         freq = zeros(N, N);
         for ind = 1:NP_gen
             schedule = reshape(pop(:, ind), M, N);
+            job_of_pos = match_job_columns(schedule, P, 'class');
             for pos = 1:N
-                col = schedule(:, pos);
-                for j = 1:N
-                    if isequal(col, P_cols{j})
-                        freq(j, pos) = freq(j, pos) + 1;
-                        break;
-                    end
-                end
+                freq(job_of_pos(pos), pos) = freq(job_of_pos(pos), pos) + 1;
             end
         end
 

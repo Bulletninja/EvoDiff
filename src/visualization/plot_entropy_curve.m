@@ -14,13 +14,12 @@ function plot_entropy_curve(pop_snapshots, P, save_path)
     [M, N] = size(P);
     num_gens = length(pop_snapshots);
 
-    % Build job column lookup
-    P_cols = cell(N, 1);
-    for j = 1:N
-        P_cols{j} = P(:, j);
-    end
 
-    max_entropy = log2(N);  % entropy of uniform distribution over N jobs
+    % Uniform over distinguishable jobs: identical jobs form one class
+    max_entropy = log2(size(unique(P', 'rows'), 1));
+    if max_entropy == 0
+        max_entropy = 1;  % a single class: entropy is 0, avoid 0/0
+    end
     entropy_vals = zeros(num_gens, 1);
 
     for g = 1:num_gens
@@ -36,14 +35,9 @@ function plot_entropy_curve(pop_snapshots, P, save_path)
         freq = zeros(N, N);
         for ind = 1:NP_gen
             schedule = reshape(pop(:, ind), M, N);
+            job_of_pos = match_job_columns(schedule, P, 'class');
             for pos = 1:N
-                col = schedule(:, pos);
-                for j = 1:N
-                    if isequal(col, P_cols{j})
-                        freq(j, pos) = freq(j, pos) + 1;
-                        break;
-                    end
-                end
+                freq(job_of_pos(pos), pos) = freq(job_of_pos(pos), pos) + 1;
             end
         end
 

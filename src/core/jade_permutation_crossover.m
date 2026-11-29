@@ -27,15 +27,8 @@ function offspring = jade_permutation_crossover(current, pbest, x_r, CR, seg_len
 
     % Build mapping: which column in cur_mat matches each column in pb_mat
     % (by content equality)
-    pb_to_cur = zeros(1, N);
-    for k = 1:N
-        for j = 1:N
-            if isequal(pb_mat(:,k), cur_mat(:,j))
-                pb_to_cur(k) = j;
-                break;
-            end
-        end
-    end
+    % Duplicate-safe: identical jobs are paired by occurrence order
+    pb_to_cur = match_job_columns(pb_mat, cur_mat, 'assign');
 
     % Child permutation (indices into pb_mat columns)
     child_perm = zeros(1, N);
@@ -70,15 +63,7 @@ function offspring = jade_permutation_crossover(current, pbest, x_r, CR, seg_len
     % For each position, with probability CR, swap toward x_r's arrangement
     if CR > 0
         % Build x_r's ordering
-        xr_to_child = zeros(1, N);
-        for k = 1:N
-            for j = 1:N
-                if isequal(xr_mat(:,k), child_mat(:,j))
-                    xr_to_child(k) = j;
-                    break;
-                end
-            end
-        end
+        xr_to_child = match_job_columns(xr_mat, child_mat, 'assign');
 
         % Apply CR-controlled swap moves
         for k = 1:N
