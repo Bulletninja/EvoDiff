@@ -1,0 +1,32 @@
+{
+  "fitness_function": "evaluate_makespan",
+  "selection_ratio": 0.5,
+  "random_seed": 1,
+  "population_size": 30,
+  "max_generations": 15,
+  "num_runs": 3,
+  "problem_file": "data/taillard_20x5.json",
+  "variants": [
+    {
+      "name": "normal",
+      "selective": false,
+      "selection_ratio": 0.5,
+      "init_method": "neh",
+      "crossover": "ox1",
+      "local_search": true,
+      "local_search_interval": 10,
+      "population_reduction": true
+    },
+    {
+      "name": "selective",
+      "selective": true,
+      "selection_ratio": 0.5,
+      "init_method": "neh",
+      "crossover": "ox1",
+      "local_search": true,
+      "local_search_interval": 10,
+      "population_reduction": true
+    }
+  ],
+  "results_dir": "results/scenarios/smoke/"
+}

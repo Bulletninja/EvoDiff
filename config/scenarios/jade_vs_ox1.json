@@ -1,0 +1,38 @@
+{
+  "fitness_function": "evaluate_makespan",
+  "selection_ratio": 0.5,
+  "random_seed": 1,
+  "population_size": 30,
+  "max_generations": 30,
+  "num_runs": 5,
+  "problem_file": "data/taillard_20x10.json",
+  "variants": [
+    {
+      "name": "ox1",
+      "selective": false,
+      "selection_ratio": 0.5,
+      "init_method": "neh",
+      "crossover": "ox1",
+      "local_search": false,
+      "local_search_interval": 10,
+      "population_reduction": false,
+      "jade": false,
+      "jade_c": 0.1,
+      "jade_p": 0.1
+    },
+    {
+      "name": "jade",
+      "selective": false,
+      "selection_ratio": 0.5,
+      "init_method": "neh",
+      "crossover": "ox1",
+      "local_search": false,
+      "local_search_interval": 10,
+      "population_reduction": false,
+      "jade": true,
+      "jade_c": 0.1,
+      "jade_p": 0.1
+    }
+  ],
+  "results_dir": "results/scenarios/jade_vs_ox1/"
+}
