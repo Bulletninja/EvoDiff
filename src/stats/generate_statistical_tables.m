@@ -201,10 +201,11 @@ function generate_statistical_tables(results, tables_dir)
     fprintf(fid, ' \\\\ \\hline\n');
 
     % ARPD
+    % Bold every variant whose printed value equals the best printed value:
+    % two variants that read the same are bolded together (NINJA-1303)
     fprintf(fid, 'ARPD (\\%%)');
-    [~, best_arpd_idx] = min(arpd);
     for v = 1:num_variants
-        if v == best_arpd_idx
+        if is_best_printed(arpd, v)
             fprintf(fid, ' & \\textbf{%.2f}', arpd(v));
         else
             fprintf(fid, ' & %.2f', arpd(v));
@@ -235,9 +236,8 @@ function generate_statistical_tables(results, tables_dir)
 
     % Friedman rank
     fprintf(fid, 'Friedman Rank');
-    [~, best_rank_idx] = min(fri_ranks);
     for v = 1:num_variants
-        if v == best_rank_idx
+        if is_best_printed(fri_ranks, v)
             fprintf(fid, ' & \\textbf{%.2f}', fri_ranks(v));
         else
             fprintf(fid, ' & %.2f', fri_ranks(v));
@@ -252,16 +252,23 @@ function generate_statistical_tables(results, tables_dir)
     end
     fprintf(fid, ' \\\\ \\hline\n');
 
-    % # Problems won (lowest mean RPD)
-    fprintf(fid, 'Problems Won');
-    wins = zeros(1, num_variants);
+    % Problems won: the variant is the sole lowest mean RPD. Problems where
+    % it shares the lowest are counted apart, never as a win (NINJA-1303)
+    won = zeros(1, num_variants);
+    tied = zeros(1, num_variants);
     for p = 1:num_problems
-        [~, winner] = min(rpd_matrix(p, :));
-        wins(winner) = wins(winner) + 1;
+        best = tied_ranks(rpd_matrix(p, :)) == 1;
+        if sum(best) == 1
+            won = won + best;
+        else
+            tied = tied + best;
+        end
     end
-    for v = 1:num_variants
-        fprintf(fid, ' & %d/%d', wins(v), num_problems);
-    end
+    fprintf(fid, 'Problems Won');
+    fprintf(fid, ' & %d/%d', [won; repmat(num_problems, 1, num_variants)]);
+    fprintf(fid, ' \\\\ \\hline\n');
+    fprintf(fid, 'Problems Tied');
+    fprintf(fid, ' & %d/%d', [tied; repmat(num_problems, 1, num_variants)]);
     fprintf(fid, ' \\\\ \\hline\n');
 
     fprintf(fid, '\\end{tabular}\n');
@@ -271,6 +278,12 @@ function generate_statistical_tables(results, tables_dir)
     fprintf('Statistical tables: pairwise Wilcoxon, Friedman test, comprehensive summary\n');
 end
 
+
+function tf = is_best_printed(x, v)
+% True when x(v), printed with two decimals, equals the lowest printed value
+    shown = round(x * 100);
+    tf = shown(v) == min(shown);
+end
 
 function s = format_p(p)
     if p < 0.001

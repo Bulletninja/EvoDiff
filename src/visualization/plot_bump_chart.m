@@ -22,11 +22,11 @@ function plot_bump_chart(results, save_path)
         end
     end
 
-    % Compute ranks per problem (1 = best = lowest RPD)
+    % Compute ranks per problem (1 = best = lowest RPD); tied variants share
+    % the better rank instead of being ordered by their position in the list
     ranks = zeros(num_variants, num_problems);
     for p = 1:num_problems
-        [~, idx] = sort(rpd(:, p));
-        ranks(idx, p) = 1:num_variants;
+        ranks(:, p) = tied_ranks(rpd(:, p));
     end
 
     fig = figure('Visible', 'off', 'Position', [100 100 600 350]);

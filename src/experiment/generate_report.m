@@ -21,44 +21,11 @@ function generate_report(results, config)
     num_variants = length(results(1).variants);
     colors = {'b', 'r', 'm', [0 0.5 0], [0.8 0.4 0], [0 0.7 0.7]};
 
-    % Per-problem tables and plots
+    % Per-problem tables: one column per variant (NINJA-1303)
+    write_problem_tables(results, tables_dir);
+
+    % Per-problem plots
     for i = 1:num_problems
-        % LaTeX table (uses first variant for primary stats)
-        tex_file = fullfile(tables_dir, sprintf('taillard_%d.tex', i));
-        fid = fopen(tex_file, 'w');
-        if fid == -1
-            error('generate_report:openFailed', 'Cannot open %s for writing', tex_file);
-        end
-        cleanup = onCleanup(@() fclose(fid));
-
-        [prob_M, prob_N] = size(results(i).P);
-        final_vals = results(i).variants(1).stats.vals(:, end);
-        best_val = min(final_vals);
-        mean_val = mean(final_vals);
-        median_val = median(final_vals);
-        std_val = std(final_vals);
-        mean_errlb = mean(results(i).variants(1).stats.errlb);
-        rpd_best = 100 * (best_val - results(i).ub) / results(i).ub;
-        rpd_mean = 100 * (mean_val - results(i).ub) / results(i).ub;
-
-        fprintf(fid, '\\begin{table}[h]\n');
-        fprintf(fid, '\\centering\n');
-        fprintf(fid, '\\begin{tabular}{|l|r|}\n');
-        fprintf(fid, '\\hline\n');
-        fprintf(fid, '\\multicolumn{2}{|c|}{Taillard Flowshop (%dx%d) Problem %d} \\\\ \\hline\n', prob_N, prob_M, i);
-        fprintf(fid, 'Lower Bound (LB) & %d \\\\ \\hline\n', results(i).lb);
-        fprintf(fid, 'Upper Bound (UB) & %d \\\\ \\hline\n', results(i).ub);
-        fprintf(fid, 'Best Found       & %.0f \\\\ \\hline\n', best_val);
-        fprintf(fid, 'Mean             & %.1f \\\\ \\hline\n', mean_val);
-        fprintf(fid, 'Median           & %.1f \\\\ \\hline\n', median_val);
-        fprintf(fid, 'Std Dev          & %.1f \\\\ \\hline\n', std_val);
-        fprintf(fid, 'RPD Best (\\%%)   & %.2f \\\\ \\hline\n', rpd_best);
-        fprintf(fid, 'RPD Mean (\\%%)   & %.2f \\\\ \\hline\n', rpd_mean);
-        fprintf(fid, 'Mean Error (LB)  & %.1f \\\\ \\hline\n', mean_errlb);
-        fprintf(fid, '\\end{tabular}\n');
-        fprintf(fid, '\\end{table}\n');
-        clear cleanup;
-
         % Convergence plot with confidence bands
         plot_convergence_bands(results, i, ...
             fullfile(figures_dir, sprintf('convergence_%d.png', i)));
