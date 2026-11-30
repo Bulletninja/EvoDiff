@@ -134,7 +134,7 @@ function generate_statistical_tables(results, tables_dir)
     clear cleanup1;
 
     % === 2. Friedman test ===
-    [fri_p, fri_chi2, fri_ranks] = friedman_test(rpd_matrix);
+    [fri_p, fri_chi2, fri_ranks, fri_method] = friedman_test(rpd_matrix);
 
     friedman_file = fullfile(tables_dir, 'friedman_test.tex');
     fid = fopen(friedman_file, 'w');
@@ -157,8 +157,15 @@ function generate_statistical_tables(results, tables_dir)
     end
 
     fprintf(fid, '\\hline\n');
-    fprintf(fid, '\\multicolumn{3}{|l|}{$\\chi^2 = %.2f$, $df = %d$, $p = %.4f$', ...
-        fri_chi2, num_variants - 1, fri_p);
+    % The p is exact (within-problem rank permutations) when the design is
+    % small enough to enumerate, else the chi-square approximation (NINJA-1309)
+    if strcmp(fri_method, 'exact')
+        method_label = 'exact';
+    else
+        method_label = '$\\chi^2$ approx.';
+    end
+    fprintf(fid, ['\\multicolumn{3}{|l|}{$\\chi^2 = %.2f$, $df = %d$, $p = %.4f$ (' ...
+        method_label ')'], fri_chi2, num_variants - 1, fri_p);
     if fri_p < 0.001
         fprintf(fid, ' ***');
     elseif fri_p < 0.01

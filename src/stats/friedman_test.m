@@ -1,4 +1,4 @@
-function [p, chi2, ranks_mean] = friedman_test(data)
+function [p, chi2, ranks_mean, method] = friedman_test(data)
 % FRIEDMAN_TEST Friedman non-parametric test for repeated measures
 %
 % Tests whether multiple treatments (variants) have identical effects
@@ -11,9 +11,17 @@ function [p, chi2, ranks_mean] = friedman_test(data)
 %          Values should be the metric to compare (e.g., mean RPD)
 %
 % Returns:
-%   p          - p-value from chi-squared distribution
+%   p          - p-value: exact when the design is small enough to
+%                enumerate, else from the chi-squared distribution
 %   chi2       - Friedman chi-squared statistic
 %   ranks_mean - Mean rank per treatment (lower = better)
+%   method     - 'exact' or 'chi2'
+%
+% The exact null permutes the observed (mid)ranks within each block, all
+% k! orders equally likely, and is built by convolving the blocks' rank-sum
+% distributions. With few blocks the chi-squared approximation is far off:
+% k=2, n=5, one treatment best in every block gives chi2 = 5, p = 0.0253,
+% where the exact p (the sign test) is 2/32 = 0.0625 (NINJA-1309).
 
     [n, k] = size(data);  % n blocks, k treatments
 
@@ -50,9 +58,54 @@ function [p, chi2, ranks_mean] = friedman_test(data)
     R_sum = sum(ranks, 1);  % sum of ranks per treatment
     chi2 = 12 / (n * k * (k + 1)) * sum(R_sum.^2) - 3 * n * (k + 1);
 
-    % p-value from chi-squared distribution with k-1 degrees of freedom
-    df = k - 1;
-    p = 1 - chi2cdf(chi2, df);
+    p = friedman_exact(ranks);
+    if isnan(p)
+        % Too large to enumerate: chi-squared with k-1 degrees of freedom
+        p = 1 - chi2cdf(chi2, k - 1);
+        method = 'chi2';
+    else
+        method = 'exact';
+    end
+end
+
+
+function p = friedman_exact(ranks)
+% Exact P(sum_j R_j^2 >= observed) under within-block rank permutations.
+% State: the rank sums of the first k-1 treatments (ranks doubled, so
+% midranks are integers), one linear index; R_k follows from the total.
+% Returns NaN when the state space or the work is too large.
+    [n, k] = size(ranks);
+    r2 = round(2 * ranks);
+    side = 2 * n * k + 1;                 % each doubled rank sum is <= 2nk
+    L = side ^ (k - 1);
+    if L > 2e6 || L * factorial(k) * n > 3e8
+        p = NaN;
+        return;
+    end
+    stride = side .^ (0:k-2);
+    dist = zeros(L, 1);
+    dist(1) = 1;
+    for i = 1:n
+        P = perms(r2(i, :));
+        offs = P(:, 1:k-1) * stride';
+        nxt = zeros(L, 1);
+        for q = 1:numel(offs)
+            o = offs(q);
+            nxt(o+1:end) = nxt(o+1:end) + dist(1:end-o);
+        end
+        dist = nxt / size(P, 1);
+    end
+    idx = find(dist > 0) - 1;
+    S = zeros(size(idx));
+    rest = sum(r2(:)) * ones(size(idx));
+    for j = 1:k-1
+        Rj = mod(floor(idx / stride(j)), side);
+        S = S + Rj .^ 2;
+        rest = rest - Rj;
+    end
+    S = S + rest .^ 2;
+    S_obs = sum(sum(r2, 1) .^ 2);
+    p = min(1, sum(dist(idx(S >= S_obs - 1e-9) + 1)));
 end
 
 
