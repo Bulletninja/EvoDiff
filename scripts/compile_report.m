@@ -17,7 +17,7 @@ function pdf = compile_report(results_dir, name, question)
     end
     fprintf(fid, '\\documentclass{article}\n\\usepackage[margin=1.5cm]{geometry}\n');
     fprintf(fid, '\\usepackage{graphicx}\n\\usepackage{float}\n\\begin{document}\n');
-    fprintf(fid, '\\section*{Scenario: %s}\n%s\n\n', strrep(name, '_', '\_'), question);
+    fprintf(fid, '\\section*{Scenario: %s}\n%s\n\n', latex_escape(name), latex_escape(question));
     order = {'comprehensive_summary', 'pairwise_wilcoxon', 'friedman_test', 'variant_comparison'};
     tables = dir(fullfile(results_dir, 'tables', '*.tex'));
     names = {tables.name};
@@ -31,13 +31,13 @@ function pdf = compile_report(results_dir, name, question)
     figs = dir(fullfile(results_dir, 'figures', '*.png'));
     for f = 1:numel(figs)
         fprintf(fid, ['\\begin{figure}[H]\\centering\\includegraphics[width=0.8\\linewidth]' ...
-            '{figures/%s}\\caption{%s}\\end{figure}\n'], figs(f).name, strrep(figs(f).name, '_', '\_'));
+            '{figures/%s}\\caption{%s}\\end{figure}\n'], figs(f).name, latex_escape(figs(f).name));
     end
     gifs = dir(fullfile(results_dir, 'figures', '*.gif'));
     if ~isempty(gifs)
         fprintf(fid, '\\section*{Animations (open the files)}\n\\begin{itemize}\n');
         for g = 1:numel(gifs)
-            fprintf(fid, '\\item figures/%s\n', strrep(gifs(g).name, '_', '\_'));
+            fprintf(fid, '\\item figures/%s\n', latex_escape(gifs(g).name));
         end
         fprintf(fid, '\\end{itemize}\n');
     end
@@ -58,3 +58,20 @@ function pdf = compile_report(results_dir, name, question)
         warning('run_scenario:latexFailed', 'pdflatex failed; see %s', fullfile(results_dir, 'report.log'));
     end
 end
+
+function t = latex_escape(s)
+% Escape the characters LaTeX treats as special in running text
+    map = struct('c', {'\', '_', '%', '&', '#', '$', '{', '}', '~', '^'}, ...
+        'r', {'\textbackslash{}', '\_', '\%', '\&', '\#', '\$', '\{', '\}', ...
+              '\textasciitilde{}', '\textasciicircum{}'});
+    t = '';
+    for ch = s
+        k = find(strcmp({map.c}, ch), 1);
+        if isempty(k)
+            t = [t, ch];
+        else
+            t = [t, map(k).r];
+        end
+    end
+end
+

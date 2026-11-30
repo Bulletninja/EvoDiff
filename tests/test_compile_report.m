@@ -12,13 +12,15 @@ function test_compile_report()
     fprintf(fid, '\\begin{tabular}{|l|r|}\\hline Metric & normal \\\\ \\hline\\end{tabular}\n');
     fclose(fid);
 
-    pdf = compile_report(d, 'smoke_test', 'A question');
+    pdf = compile_report(d, 'smoke_test', 'Does load_config warn? 50% & #1 of {3}');
     tex = fileread(fullfile(d, 'report.tex'));
 
     %% Test 1: every figure carries a caption with its file name, not a bare "*"
     fprintf('    [1/2] Figure captions name the figure...');
     assert(isempty(strfind(tex, '\caption*')), 'report.tex uses \caption*, which renders as "Figure n: *"');
     assert(~isempty(strfind(tex, 'convergence\_1.png')), 'figure caption should name the file');
+    assert(~isempty(strfind(tex, 'load\_config warn? 50\% \& \#1 of \{3\}')), ...
+        'the scenario question must reach LaTeX escaped');
     fprintf(' done\n');
 
     %% Test 2: it compiles when pdflatex is installed
