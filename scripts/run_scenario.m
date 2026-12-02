@@ -10,7 +10,8 @@ function out = run_scenario(name)
 % pdflatex is available. See scenarios() for the catalogue.
 %
 % Returns struct: .name, .result_path (.mat), .results_dir, .pdf ('' if
-% not compiled), .minutes
+% not compiled), .minutes, .failed_runs (runs that crashed; their rows are
+% zeros and must not be read as results)
 
     catalogue = scenarios();
     k = find(strcmp({catalogue.name}, name));
@@ -28,7 +29,9 @@ function out = run_scenario(name)
     generate_report(saved.results, saved.config);
     out.pdf = compile_report(out.results_dir, name, s.question);
     out.minutes = toc(t0) / 60;
-    fprintf('SCENARIO %s done in %.1f min: %s\n', name, out.minutes, out.results_dir);
+    out.failed_runs = count_failed_runs(saved.results);
+    fprintf('SCENARIO %s done in %.1f min, %d failed runs: %s\n', ...
+        name, out.minutes, out.failed_runs, out.results_dir);
     if ~isempty(out.pdf)
         fprintf('REPORT_PDF=%s\n', out.pdf);
     end

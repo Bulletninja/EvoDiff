@@ -12,7 +12,8 @@ function results = run_experiment(problems, config)
 %   results  - Struct array with per-problem data:
 %              .P, .lb, .ub       — problem data
 %              .variants(v).name  — variant name
-%              .variants(v).stats — stats struct (vals, errlb, errub, nfevals)
+%              .variants(v).stats — stats struct (vals, errlb, errub, nfevals,
+%                                   failed: true for a run that crashed)
 %              (no .stats/.stats_selective aliases — use .variants directly)
 
     % Seed RNG for reproducibility if configured
@@ -56,6 +57,7 @@ function results = run_experiment(problems, config)
             results(i).variants(v).stats.errlb   = zeros(N, 1);
             results(i).variants(v).stats.errub   = zeros(N, 1);
             results(i).variants(v).stats.nfevals = zeros(N, 1);
+            results(i).variants(v).stats.failed  = false(N, 1);
         end
     end
 
@@ -106,7 +108,9 @@ function results = run_experiment(problems, config)
                         var_best = run_fit;
                     end
                 catch err
-                    % CR-108: log error and continue
+                    % CR-108: log error and continue; the flag keeps the
+                    % zero row from reading as a result (EVODIFF-8)
+                    results(j).variants(v).stats.failed(i) = true;
                     warning('run_experiment:runFailed', ...
                         'Problem %d, variant %s, run %d failed: %s', ...
                         j, var.name, i, err.message);
