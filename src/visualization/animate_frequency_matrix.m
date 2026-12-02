@@ -94,8 +94,9 @@ function animate_frequency_matrix(pop_snapshots, P, save_path, sample_rate)
     if ~isempty(frame_files) && nargin >= 3 && ~isempty(save_path)
         qf = shell_quote(frame_files);
         qs = shell_quote(save_path);
+        im = imagemagick_command();   % magick (IM7) or convert (IM6)
         % Build magick command: 50cs per frame, 200cs for last frame, loop forever
-        cmd = sprintf('magick -delay 50 -loop 0 %s -delay 200 %s %s', ...
+        cmd = sprintf('%s -delay 50 -loop 0 %s -delay 200 %s %s', im, ...
             strjoin(qf(1:end-1), ' '), qf{end}, qs);
         [status, output] = system(cmd);
         if status ~= 0
