@@ -12,7 +12,7 @@ function test_imagemagick_command()
 
     fprintf('    [1/2] Only convert on the PATH...');
     make_exe(fullfile(d, 'convert'));
-    setenv('PATH', [d ':/usr/bin:/bin']);
+    setenv('PATH', d);   % only the fakes: the runner may have its own magick
     assert(strcmp(imagemagick_command(), 'convert'), 'should fall back to convert');
     fprintf(' done\n');
 
@@ -26,7 +26,7 @@ end
 
 function make_exe(p)
     fid = fopen(p, 'w'); fprintf(fid, '#!/bin/sh\nexit 0\n'); fclose(fid);
-    system(sprintf('chmod +x %s', shell_quote(p)));
+    system(sprintf('/bin/chmod +x %s', shell_quote(p)));
 end
 
 function restore(old_path, d)
